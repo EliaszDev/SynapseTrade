@@ -1,197 +1,137 @@
-# SynapseTrade
+# 🧠 SynapseTrade
 
-**Adaptive multi-agent trading intelligence for Solana. Built on nanobot, powered by Kimi K2, gated by humans.**
+> Adaptive multi-agent trading intelligence for Solana. Four specialized AI agents — each with autonomous tools, persistent memory, and real-time streaming — work together under your oversight. Built on **nanobot**, powered by **Kimi K2**.
 
-SynapseTrade is a semi-autonomous Solana memecoin trading system that deploys four specialized AI agents — each with autonomous tool access, persistent memory, and real-time streaming — to detect, evaluate, and propose trades under human oversight. Agents learn from outcomes and adapt their confidence over time.
-
----
-
-## What It Does
-
-SynapseTrade runs two parallel trading modules:
-
-| Module | What It Does | Detection Speed |
-|--------|-------------|-----------------|
-| **Whale Copy Tracker** | Polls tracked whale wallets via Helius, evaluates their buy signals for copy-trade opportunities | ~5 seconds |
-| **Token Launch Sniper** | Listens to PumpDev WebSocket for new token launches, evaluates snipe entries | ~2-5 seconds |
-
-Both modules feed into a **human approval gate** — every trade proposal requires explicit user approval before execution via Jupiter Swap API.
-
-### The Four Agents
-
-| Agent | Role | Trigger | Key Tools |
-|-------|------|---------|-----------|
-| `whale_tracker` | Detect whale buys, evaluate copy-trades | Cron every 5s | Helius, DexScreener, RugCheck, wallet scoring |
-| `token_sniper` | Evaluate new token launches | PumpDev WebSocket | DexScreener, RugCheck, PumpDev, creator check |
-| `portfolio_manager` | Execute approved trades, track P&L, suggest exits | Cron every 60s + approvals | Jupiter swap, price oracle, position tracking |
-| `risk_guardian` | Monitor drawdowns, detect rugs, emergency close | P&L < -30%, panic button, re-flags | Emergency close, market correlation, RugCheck batch |
-
-### Key Capabilities
-
-- **Autonomous tool selection**: Agents dynamically choose which data tools to call based on context — not rigid pre-fetching
-- **Dream memory**: Persistent memory learns which whale patterns and launch signals are predictive across sessions
-- **Competitive evaluation**: Multiple evaluation strategies score the same opportunity simultaneously — best proposal wins
-- **Real-time agent streaming**: Watch agents think in real time via the React reasoning panel
-- **Adaptive analysis depth**: Tokens scoring below 20 are rejected in 2 seconds; high-potential tokens get full deep-dive analysis
-- **Safety-first architecture**: Every token passes RugCheck + Solscan safety analysis before reaching the LLM
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue)](https://python.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi)](https://fastapi.tiangolo.com)
+[![Solana](https://img.shields.io/badge/Solana-Mainnet-9945FF?logo=solana)](https://solana.com)
+[![nanobot](https://img.shields.io/badge/nanobot-ai-FF6B6B)](https://github.com/HKUDS/nanobot)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ---
 
-## Architecture
+## ✨ What It Does
+
+SynapseTrade runs **two parallel trading modules** managed by four specialized agents. Every trade requires **your explicit approval** before execution.
+
+### 🐋 Whale Tracker Agent
+Monitors a curated list of high-profit wallets via the **Helius API**.
+- Scores wallets by **win rate**, **average P&L**, and **recency** using Dream memory
+- When a tracked whale buys a token → proposes a **copy trade** sized to your budget (default $50)
+- Dynamically selects tools — only fetches the data it needs, when it needs it
+- Includes suggested **take-profit** and **stop-loss** levels
+
+### 🚀 Token Sniper Agent
+Listens to **PumpDev WebSocket** for brand-new token launches.
+- Scores every launch on **volume velocity**, **buy pressure**, **liquidity depth**, and **safety**
+- **Three evaluator strategies compete** (Momentum, Safety-first, Whale-context) — best proposal wins
+- Flags rug risks via **RugCheck.xyz** + **Solscan** (mint authority, freeze authority, holder concentration)
+- If the score passes threshold → proposes a **snipe entry** with layered TP targets
+
+### 🧠 Agent Reasoning Panel (New)
+Watch your agents think in real time. The React UI streams the full agent decision process — tool calls, LLM reasoning, confidence shifts — not just the final proposal.
+
+### 🛡️ Risk Guardian Agent (New)
+Monitors open positions and market conditions 24/7.
+- Triggers on: position drawdown >30%, portfolio correlation spike, RugCheck re-flag, manual panic button
+- Can **emergency-close all positions** in <5 seconds
+- Learns from past risk events via Dream memory
+
+### 🖐️ Human-in-the-Loop
+All proposals land in a **React UI** with a 3-minute countdown. You click **Approve** or **Reject**. Auto-execute is opt-in only and capped at $5.
+
+---
+
+## 🏗️ Architecture
 
 ```
-React UI (Port 5173)
-  Live Feed | Portfolio | Agent Reasoning Panel
-                | WebSocket / REST
-                |
-    FastAPI — Thin Gateway + Human Approval Gate
-      /proposals  /portfolio  /wallets  /settings  /ws/feed
-                |
-      nanobot Agent Runtime
-      ┌─────────────────────────────────────────┐
-      |  whale_tracker  |  token_sniper         |
-      |  portfolio_mgr  |  risk_guardian        |
-      |                                         |
-      |  Shared: Dream Memory, Langfuse Tracing,|
-      |          MCP Tool Registry, Cron        |
-      └─────────────────────────────────────────┘
-                |
-      Data: Helius | DexScreener | RugCheck | Jupiter | PumpDev WS
+┌─────────────────────────────────────────────────────────────────────┐
+│                     React UI (Port 5173)                            │
+│                                                                     │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐  │
+│  │  Live Feed   │  │  Portfolio   │  │  Agent Reasoning Panel   │  │
+│  │  Approve/Rej │  │  Open Pos    │  │  (real-time thought      │  │
+│  └──────┬───────┘  └──────┬───────┘  │   stream from agents)    │  │
+│         │                 │           └──────────┬───────────────┘  │
+│         └─────────────────┴──────────────────────┘                    │
+│                            │                                        │
+│                    WebSocket / REST                                 │
+└────────────────────────────┼────────────────────────────────────────┘
+                             │
+┌────────────────────────────┼────────────────────────────────────────┐
+│              FastAPI — Thin Gateway + Human Approval Gate           │
+│                                                                     │
+│   ┌──────────────┐         ┌──────────────┐                        │
+│   │ Whale Tracker│◄────────┤ Helius API   │                        │
+│   │ (Kimi K2)    │         │ Wallet Hist. │                        │
+│   └──────┬───────┘         └──────────────┘                        │
+│          │                                                          │
+│   ┌──────┴───────┐         ┌──────────────┐                        │
+│   │ Token Sniper │◄────────┤ PumpDev WS   │                        │
+│   │ (Kimi K2)    │         │ DexScreener  │                        │
+│   └──────┬───────┘         └──────────────┘                        │
+│          │                                                          │
+│   ┌──────┴───────┐         ┌──────────────┐                        │
+│   │ Risk Guardian│◄────────┤ RugCheck     │                        │
+│   │ (Kimi K2)    │         │ Solscan      │                        │
+│   └──────┬───────┘         └──────────────┘                        │
+│          │                                                          │
+│   ┌──────┴───────┐         ┌──────────────┐                        │
+│   │ Portfolio    │◄────────┤ Jupiter      │                        │
+│   │ Manager      │         │ Swap API v6  │                        │
+│   └──────┬───────┘         └──────────────┘                        │
+│          │                                                          │
+│   ┌──────┴───────┐         ┌──────────────┐                        │
+│   │  Proposal    │         │  SQLite      │                        │
+│   │  Engine      │         │  (SQLAlchemy)│                        │
+│   └──────────────┘         └──────────────┘                        │
+│                                                                     │
+│   Shared: Dream Memory, Langfuse Tracing, MCP Tool Registry         │
+└─────────────────────────────────────────────────────────────────────┘
 ```
-
-### Design Principles
-
-1. **Speed matters, but intelligence wins.** Agents spend compute on analysis quality, not just execution velocity.
-2. **Human-in-the-loop.** No trade executes without explicit approval. Auto-execute is opt-in only.
-3. **Fail closed.** If a safety API fails or times out, the token is marked unsafe — never the reverse.
-4. **Learn or die.** Dream memory persists outcomes so agents improve their scoring over time.
-5. **Transparent reasoning.** Every agent decision is streamed to the UI and traced in Langfuse.
 
 ---
 
-## Tech Stack
+## 🛠️ Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Agent runtime | nanobot-ai (multi-agent orchestration, tool system, Dream memory) |
-| LLM reasoning | Moonshot Kimi K2 |
-| API gateway | FastAPI + WebSocket |
-| Frontend | React 19 + Vite |
-| Database | SQLite (async via aiosqlite) |
-| ORM | SQLAlchemy 2.0 |
-| Trade execution | Jupiter Swap API v6 |
-| Data sources | Helius API, DexScreener, RugCheck.xyz, PumpDev WebSocket |
-| Observability | Langfuse |
-| Tool protocol | MCP (Model Context Protocol) |
-| Wallet | solana-py Keypair |
+|---|---|
+| Agent Framework | `nanobot-ai` — multi-agent orchestration, tool system, Dream memory |
+| LLM | Moonshot **Kimi K2** via API |
+| Whale Data | Helius Wallet API (free tier) |
+| New Token Feed | PumpDev WebSocket |
+| Pair / Market Data | DexScreener REST API |
+| Safety / Red Flags | RugCheck.xyz + Solscan API |
+| Swap Execution | Jupiter Swap API v6 |
+| Backend | FastAPI + WebSockets + `asyncio` |
+| Database | SQLite (SQLAlchemy 2.0, async via aiosqlite) |
+| Frontend | React 19 + Vite + Tailwind CSS |
+| Observability | Langfuse — agent decision tracing |
+| Tool Protocol | MCP (Model Context Protocol) |
+| Wallet | `solana-py` Keypair |
 | Config | Pydantic Settings |
 | Logging | structlog |
 
 ---
 
-## Project Structure
-
-```
-synapsetrade/
-├── backend/
-│   ├── main.py                          # FastAPI app + nanobot init
-│   ├── config.py                        # Pydantic settings
-│   │
-│   ├── nanobot_config/
-│   │   ├── agents.yaml                  # 4 agent definitions
-│   │   ├── memory_config.yaml           # Dream memory settings
-│   │   ├── cron_jobs.yaml               # Scheduled triggers
-│   │   └── mcp_servers.json             # MCP registry
-│   │
-│   ├── nanobot_tools/                   # Trading tools (20 total)
-│   │   ├── helius_tools.py
-│   │   ├── dexscreener_tools.py
-│   │   ├── rugcheck_tools.py
-│   │   ├── jupiter_tools.py
-│   │   ├── database_tools.py
-│   │   ├── scoring_tools.py
-│   │   └── market_tools.py
-│   │
-│   ├── nanobot_bridge/                  # FastAPI <-> nanobot
-│   │   ├── proposal_gate.py             # Human approval interception
-│   │   ├── stream_relay.py              # WS relay to React
-│   │   ├── lifecycle.py                 # Init/shutdown hooks
-│   │   └── event_mapper.py
-│   │
-│   ├── routers/                         # FastAPI routes
-│   │   ├── proposals.py
-│   │   ├── portfolio.py
-│   │   ├── wallets.py
-│   │   ├── settings.py
-│   │   ├── health.py
-│   │   └── ws.py
-│   │
-│   ├── database/
-│   │   ├── db.py
-│   │   └── models.py                    # Proposal, Position, Wallet, AgentLog, RiskEvent
-│   │
-│   ├── services/                        # Low-level API clients
-│   │   ├── helius.py
-│   │   ├── dexscreener.py
-│   │   ├── rugcheck.py
-│   │   ├── jupiter.py
-│   │   └── pumpdev_ws.py
-│   │
-│   ├── scoring/
-│   │   ├── launch_scorer.py             # 0-100 launch score
-│   │   └── whale_scorer.py              # Wallet performance score
-│   │
-│   └── utils/
-│       ├── logging_config.py
-│       └── time_utils.py
-│
-├── frontend/                            # React 19 + Vite
-│   └── src/
-│       ├── components/
-│       │   ├── LiveFeed.tsx
-│       │   ├── ProposalCard.tsx
-│       │   ├── Portfolio.tsx
-│       │   ├── AgentStream.tsx          # Real-time reasoning
-│       │   ├── AgentStatus.tsx
-│       │   └── SettingsPanel.tsx
-│       ├── hooks/
-│       │   ├── useWebSocket.ts
-│       │   ├── useProposals.ts
-│       │   ├── usePortfolio.ts
-│       │   └── useAgentStream.ts
-│       ├── api/
-│       │   └── client.ts
-│       └── App.tsx
-│
-├── mcp_servers/                         # MCP tool servers (optional)
-├── tests/
-├── requirements.txt
-├── .env.example
-├── Dockerfile
-├── docker-compose.yml
-└── README.md
-```
-
----
-
-## Quick Start
+## 🚀 Quick Start
 
 ### Prerequisites
-
 - Python 3.11+
 - Node.js 20+
-- Solana wallet with base58 private key
-- API keys: Helius, Moonshot (Kimi K2), Langfuse (optional)
+- A Solana wallet keypair (paper trade mode works without real funds)
+- Free API keys: [Helius](https://helius.xyz), [Moonshot/Kimi](https://platform.moonshot.cn)
 
-### 1. Clone and Install
+### 1. Clone & Install
 
 ```bash
-git clone https://github.com/yourusername/synapsetrade.git
+git clone https://github.com/EliaszDev/synapsetrade.git
 cd synapsetrade
 
 # Backend
 python -m venv venv
-source venv/bin/activate
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # Frontend
@@ -203,186 +143,245 @@ npm install
 
 ```bash
 cp .env.example .env
-# Edit .env with your API keys and wallet
 ```
 
-Key variables:
-```bash
-KIMI_API_KEY=your_moonshot_key
+Edit `.env` with your keys:
+
+```env
+# ── LLM Provider ───────────────────────────────────────────
+KIMI_API_KEY=your_kimi_key
+KIMI_API_BASE=https://api.moonshot.cn/v1
+KIMI_MODEL=kimi-k2
+
+# ── Data Sources ───────────────────────────────────────────
 HELIUS_API_KEY=your_helius_key
-WALLET_PRIVATE_KEY=your_base58_key
+HELIUS_RPC_URL=https://mainnet.helius-rpc.com/?api-key=xxx
+
+# ── Wallet ─────────────────────────────────────────────────
+WALLET_PRIVATE_KEY=your_base58_keypair
+
+# ── Trading ────────────────────────────────────────────────
 MAX_POSITION_SIZE_USD=50
-JUPITER_SLIPPAGE_BPS=300
+SLIPPAGE_BPS=300
+MIN_SNIPE_SCORE=50
+PROPOSAL_EXPIRY_SECONDS=180
+
+# ── Speed Tuning ───────────────────────────────────────────
+WHALE_POLL_INTERVAL=5s
+FAST_PATH_ENABLED=true
+FAST_PATH_SCORE_THRESHOLD=85
+LLM_TIMEOUT_SECONDS=3
+
+# ── Danger Mode (USE WITH CAUTION) ────────────────────────
+AUTO_APPROVE_ENABLED=false
+AUTO_APPROVE_MAX_SIZE_USD=5
+AUTO_APPROVE_MIN_SCORE=90
+
+# ── Observability ─────────────────────────────────────────
+LANGFUSE_PUBLIC_KEY=pk-lf-xxx
+LANGFUSE_SECRET_KEY=sk-lf-xxx
+LANGFUSE_HOST=https://cloud.langfuse.com
 ```
+
+> ⚠️ **Never commit `.env`**. It is already gitignored.
 
 ### 3. Run
 
 ```bash
-# Backend
+# Terminal 1 — Backend
 cd backend
 uvicorn main:app --reload --port 8000
 
-# Frontend (new terminal)
+# Terminal 2 — Frontend
 cd frontend
 npm run dev
 ```
 
-The UI is available at `http://localhost:5173`. The API is at `http://localhost:8000`.
+Open `http://localhost:5173`.
 
 ---
 
-## How a Trade Flows Through the System
+## 📁 Repository Structure
 
 ```
-[1] New token launches on PumpDev
-          |
-[2] token_sniper agent receives WebSocket event
-          |
-[3] Agent dynamically selects tools:
-    - token_score_calculator (numeric score: 0-100)
-    - dexscreener_token_data (price, liquidity, volume)
-    - rugcheck_safety (mint authority, LP lock, holder concentration)
-    - creator_wallet_check (is creator new?)
-          |
-[4] Kimi K2 evaluates with tool results + Dream memory recall
-          |
-[5] risk_guardian audits the evaluation (second opinion)
-          |
-[6] Proposal appears in React Live Feed with:
-    - Confidence score, reasoning, data sources used
-    - Real-time agent thought stream
-    - 3-minute countdown timer
-          |
-[7] User clicks Approve
-          |
-[8] portfolio_manager executes via Jupiter Swap API
-          |
-[9] Position opened, streamed to Portfolio view
-          |
-[10] Outcome stored in Dream memory for future learning
+synapsetrade/
+├── backend/
+│   ├── main.py                          # FastAPI entrypoint + nanobot init
+│   ├── config.py                        # Pydantic settings
+│   │
+│   ├── nanobot_config/
+│   │   ├── agents.yaml                  # 4 agent definitions
+│   │   ├── memory_config.yaml           # Dream memory settings
+│   │   ├── cron_jobs.yaml               # Scheduled triggers
+│   │   └── mcp_servers.json             # MCP tool server registry
+│   │
+│   ├── nanobot_tools/                   # Trading-specific tools (20 total)
+│   │   ├── helius_tools.py              # Wallet polling, balance, tx status
+│   │   ├── dexscreener_tools.py         # Token market data
+│   │   ├── rugcheck_tools.py            # Safety analysis
+│   │   ├── jupiter_tools.py             # Quote + swap execution
+│   │   ├── database_tools.py            # CRUD operations
+│   │   ├── scoring_tools.py             # Launch + whale score calc
+│   │   └── market_tools.py              # Correlation, price feeds
+│   │
+│   ├── nanobot_bridge/                  # FastAPI ↔ nanobot integration
+│   │   ├── proposal_gate.py             # Human approval interception
+│   │   ├── stream_relay.py              # WS stream relay to React
+│   │   ├── lifecycle.py                 # nanobot init/shutdown hooks
+│   │   └── event_mapper.py              # nanobot events ↔ FastAPI models
+│   │
+│   ├── routers/                         # FastAPI routes
+│   │   ├── proposals.py                 # Approve / reject / list
+│   │   ├── portfolio.py                 # Positions + history + P&L
+│   │   ├── wallets.py                   # Watchlist CRUD
+│   │   ├── settings.py                  # Runtime config changes
+│   │   ├── health.py                    # Health check + agent status
+│   │   └── ws.py                        # WebSocket relay
+│   │
+│   ├── database/
+│   │   ├── db.py                        # Async session factory
+│   │   └── models.py                    # Proposal, Position, Wallet, AgentLog, RiskEvent
+│   │
+│   ├── services/                        # Low-level API clients
+│   │   ├── helius.py                    # Helius API client
+│   │   ├── dexscreener.py               # DexScreener API client
+│   │   ├── rugcheck.py                  # RugCheck + Solscan client
+│   │   ├── jupiter.py                   # Jupiter Swap API client
+│   │   └── pumpdev_ws.py                # PumpDev WebSocket listener
+│   │
+│   ├── scoring/
+│   │   ├── launch_scorer.py             # Token launch score 0-100
+│   │   └── whale_scorer.py              # Wallet P&L / win-rate engine
+│   │
+│   └── utils/
+│       ├── logging_config.py            # structlog setup
+│       └── time_utils.py                # UTC helpers
+│
+├── frontend/
+│   └── src/
+│       ├── components/
+│       │   ├── LiveFeed.tsx             # Real-time proposal stream
+│       │   ├── ProposalCard.tsx         # Single proposal display
+│       │   ├── Portfolio.tsx            # Open positions + P&L
+│       │   ├── TradeHistory.tsx         # Closed positions
+│       │   ├── WalletManager.tsx        # Tracked whale wallets
+│       │   ├── AgentStream.tsx          # Real-time agent reasoning
+│       │   ├── AgentStatus.tsx          # Agent health dashboard
+│       │   └── SettingsPanel.tsx        # Runtime config
+│       ├── hooks/
+│       │   ├── useWebSocket.ts          # WS connection management
+│       │   ├── useProposals.ts          # Proposal CRUD
+│       │   ├── usePortfolio.ts          # Position data
+│       │   ├── useAgentStream.ts        # Agent thought streaming
+│       │   └── useSettings.ts           # Config management
+│       ├── api/
+│       │   └── client.ts                # HTTP API client
+│       ├── types/
+│       │   └── index.ts                 # TypeScript interfaces
+│       ├── App.tsx
+│       └── main.tsx
+│
+├── mcp_servers/                         # MCP tool servers (optional)
+├── tests/
+│   ├── test_agents.py                   # Agent behavior tests
+│   ├── test_tools.py                    # Tool integration tests
+│   ├── test_bridge.py                   # FastAPI ↔ nanobot tests
+│   ├── test_scoring.py                  # Scoring logic tests
+│   └── test_services.py                 # API client tests
+│
+├── .env.example
+├── requirements.txt
+├── Dockerfile
+├── docker-compose.yml
+└── README.md
 ```
 
 ---
 
-## Safety Architecture
-
-Every token passes a multi-layer safety stack before reaching human eyes:
-
-| Layer | What It Checks | Tool |
-|-------|---------------|------|
-| Numeric score | Volume, liquidity, buy ratio, age | `token_score_calculator` (must be >= 50) |
-| RugCheck.xyz | Mint authority, freeze authority | `rugcheck_safety` |
-| Solscan | LP locked, top 10 holder % | `rugcheck_safety` |
-| Creator analysis | New wallet check, past token history | `creator_wallet_check` |
-| LLM reasoning | Kimi K2 evaluates all signals together | `kimi-k2` inference |
-| Human gate | Explicit approve/reject required | React UI |
-
-**Fail-closed design**: If any safety API fails or times out, the token is marked unsafe. No exceptions.
-
----
-
-## Configuration
-
-All tuning parameters are environment-driven via `.env`:
-
-```bash
-# Agent control
-AGENT_WHALE_ENABLED=true
-AGENT_SNIPER_ENABLED=true
-AGENT_PORTFOLIO_ENABLED=true
-AGENT_RISK_ENABLED=true
-
-# Timing
-WHALE_POLL_INTERVAL=5s
-PORTFOLIO_UPDATE_INTERVAL=60s
-RISK_CHECK_INTERVAL=30s
-PROPOSAL_EXPIRY_SECONDS=180
-
-# Trading limits
-MAX_POSITION_SIZE_USD=50
-JUPITER_SLIPPAGE_BPS=300
-FAST_PATH_SCORE_THRESHOLD=85        # Skip LLM for high-confidence tokens
-FAST_PATH_ENABLED=true
-
-# Danger mode (use with caution)
-AUTO_APPROVE_ENABLED=false          # Auto-execute without human approval
-AUTO_APPROVE_MAX_SIZE_USD=5
-AUTO_APPROVE_MIN_SCORE=90
-
-# LLM tuning
-KIMI_TIMEOUT_SECONDS=3              # LLM call timeout
-LLM_FALLBACK_ENABLED=true           # Rule-based fallback on timeout
-```
-
----
-
-## API Endpoints
+## 🔌 API Overview
 
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/proposals` | List proposals (filter by status) |
-| `POST` | `/proposals/{id}/approve` | Approve and execute trade |
-| `POST` | `/proposals/{id}/reject` | Reject proposal |
-| `GET` | `/portfolio/positions` | Open positions with P&L |
-| `GET` | `/portfolio/history` | Trade history + realized P&L |
-| `POST` | `/portfolio/positions/{id}/close` | Close position |
-| `GET` | `/wallets` | List tracked whale wallets |
-| `POST` | `/wallets` | Add wallet to track |
-| `GET` | `/settings` | Current configuration |
+|---|---|---|
 | `GET` | `/health` | System + agent health status |
+| `GET` | `/proposals` | List proposals (filter by status) |
+| `POST` | `/proposals/{id}/approve` | Approve → Jupiter execution |
+| `POST` | `/proposals/{id}/reject` | Reject proposal |
+| `GET` | `/portfolio/positions` | Open positions + live P&L |
+| `GET` | `/portfolio/history` | Closed trades + realized P&L |
+| `POST` | `/portfolio/positions/{id}/close` | Close position |
+| `GET` | `/wallets` | Whale watchlist |
+| `POST` | `/wallets` | Add wallet |
+| `DELETE` | `/wallets/{address}` | Remove wallet |
+| `GET` | `/settings` | Current configuration |
 | `WS` | `/ws/feed` | Real-time proposals + positions |
 | `WS` | `/ws/agents` | Agent thought stream |
 
 ---
 
-## Observability
+## 🤝 Contributing
 
-Every agent decision is traced:
+We welcome contributors! Solana trading tooling is a community effort.
 
-- **Langfuse**: Full audit trail of tool calls, LLM decisions, latency, token usage
-- **AgentLog model**: Database-stored event history for debugging
-- **WebSocket streaming**: Real-time agent thought process visible in UI
-- **Structured logs**: Queryable JSON logs via structlog
+### How to Contribute
 
-Access Langfuse dashboard at your configured host to review agent behavior, identify failure patterns, and tune performance.
+1. **Fork** the repo and clone your fork
+2. Create a **feature branch**: `git checkout -b feature/amazing-thing`
+3. **Install pre-commit hooks** (optional but appreciated):
+   ```bash
+   pip install pre-commit
+   pre-commit install
+   ```
+4. Make your changes, add tests if applicable
+5. **Commit** with clear messages: `feat: add competitive evaluator agent`
+6. **Push** and open a **Pull Request** against `main`
 
----
+### Good First Issues
 
-## Implementation Roadmap
+Look for issues tagged `good first issue` or `help wanted`. Some ideas:
+- Add more safety checks (honeypot detection, liquidity lock verification)
+- Improve the launch scoring algorithm with additional signals
+- Build a backtesting mode with historical DexScreener data
+- Add Telegram / Discord bot notifications for proposals
+- Add multi-wallet portfolio aggregation
+- Build a forensic explorer agent for deep on-chain analysis
+- Improve Dream memory with embedding-based retrieval
 
-| Phase | Duration | Deliverables |
-|-------|----------|-------------|
-| **Phase 0** — Foundation | Day 1-2 | Clean up legacy code, fix vulnerabilities, restructure dirs |
-| **Phase 1** — nanobot Integration | Day 2-4 | Agent config, trading tools, FastAPI bridge |
-| **Phase 2** — Services | Day 4-6 | Jupiter execution, parallel safety checks, Helius polling |
-| **Phase 3** — Agent Activation | Day 6-8 | All 4 agents running with Kimi K2, fast-path bypass |
-| **Phase 4** — Risk System | Day 8-9 | Panic button, emergency close, correlation monitoring |
-| **Phase 5** — Frontend | Day 9-12 | Agent streaming, live feed, portfolio, settings |
-| **Phase 6** — Polish | Day 12-14 | Langfuse, Docker, integration testing |
-
----
-
-## Security & Vulnerabilities
-
-All known vulnerabilities from the v1 codebase are addressed:
-
-| Issue | Fix |
-|-------|-----|
-| Safety API silent failures | Fail-closed: API failure = `safe=False` |
-| No HTTP timeouts | 5-second timeout on all external calls |
-| Prompt injection | Regex substitution + brace stripping |
-| Race conditions in P&L | Atomic DB transactions |
-| Unbounded memory growth | Semaphore (max 5 concurrent evaluations) |
-| Blockhash expiry | Auto-retry with fresh blockhash |
-| No audit trail | Langfuse tracing + AgentLog model |
-| No emergency stop | Panic button + risk_guardian agent |
+### Code Style
+- **Python**: PEP 8, type hints encouraged, `black` + `ruff` formatting
+- **React**: Functional components, Tailwind for styling
 
 ---
 
-## License
+## ⚠️ Risk & Safety Notes
 
-MIT
+- **Start small.** The default `MAX_POSITION_SIZE_USD` is $50. Consider $5–$10 for your first live week.
+- **New token sniping is high risk.** Most launches fail. Treat snipe proposals as lottery tickets with asymmetric payoff.
+- **Whale copy-trading has lag.** 5-second polling + agent processing means you will not front-run the whale. This works better for mid-cap momentum than micro-cap dumps.
+- **Auto-approve is dangerous.** The `AUTO_APPROVE_ENABLED` flag removes the human safety gate. Only use with very small sizes ($5 max) and only after extensive live testing.
+- **Never share your private key.** `.env` is gitignored, but double-check before pushing.
+- **This is not financial advice.** SynapseTrade is an alpha research tool. You are responsible for every trade you approve.
 
 ---
 
-*Built with nanobot, Kimi K2, FastAPI, and React. For the Solana ecosystem.*
+## 📜 License
+
+MIT — see [LICENSE](LICENSE) for details.
+
+---
+
+## 🙏 Acknowledgments
+
+- [Helius](https://helius.xyz) — Solana infrastructure & wallet APIs
+- [DexScreener](https://dexscreener.com) — DEX pair data
+- [PumpDev](https://pumpdev.io) — Real-time token launch stream
+- [RugCheck](https://rugcheck.xyz) — Token safety reports
+- [Jupiter](https://jup.ag) — Swap aggregation & execution
+- [nanobot](https://github.com/HKUDS/nanobot) — Multi-agent framework
+- [Moonshot / Kimi](https://www.kimi.com) — LLM backend
+- [Langfuse](https://langfuse.com) — Observability & tracing
+
+---
+
+<p align="center">
+  Built with 💜 by <a href="https://github.com/EliaszDev">EliaszDev</a> and contributors.
+</p>
